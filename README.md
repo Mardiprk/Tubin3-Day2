@@ -12,3 +12,5 @@ Thing I did:
 4. Transferd those those to the wallet addres (which was asked at the time of form filling).
 5. Drained the wallet to zero, so no SOL get wasted.
 6. Task Completed!
+
+TX: 3B3yrcrjXz1km2PsQNyzHqqzZzotGsw15H8JLCotzDRq1SMAFuDgNLybkqg8VvvxBofKzHLYd4XJ2SdvemSNQ8zZ

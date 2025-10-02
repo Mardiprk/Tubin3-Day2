@@ -1,12 +1,14 @@
 // private key: "XEGdhrF2ZzmaduJ93fPwiXM4f9JVv6qesXztgBQosLEYmKhNhKkHYHgpicGokynFW91rUs5tAEDFHnc31EyDrnq"
 // wallet address: 82DZHPKvTpmDak8DDWSYGnzjAL6H7EwbBabJKP9r7gyT
+
 #[cfg(test)]
 mod tests {
-    use solana_program::example_mocks::solana_sdk::system_instruction::{self, transfer};
+    use solana_program::example_mocks::solana_sdk::{system_instruction::{self, transfer}, system_program};
     use solana_sdk::{
         hash::hash, message::Message, pubkey::Pubkey, signature::{self, read_keypair_file, Keypair, Signer
-    }, transaction::Transaction};
-    use solana_client::{ rpc_client::RpcClient};
+    }, transaction::Transaction
+,   instruction::{Instruction, AccountMeta}};
+    use solana_client::{ nonblocking::rpc_client, rpc_client::RpcClient};
     use bs58;
     use std::str::FromStr;
     use std::io::{self, BufRead};
@@ -139,13 +141,151 @@ mod tests {
         let signature = rpc_client.send_and_confirm_transaction(&transaction).expect("Failed to send transaction");
         println!("Drained Tx: https://solana.fm/address/{}/transactions?cluster=devnet-alpha", signature);
     }
+    #[test]
+    fn initialize_account() {
+        let signer = read_keypair_file("dev-wallet.json")
+            .expect("Couldn't find dev-wallet.json");
+        
+        println!("Initializing account for wallet: {}", signer.pubkey());
+        
+        let rpc_client = RpcClient::new(RPC_URL);
+        
+        let turbin3_prereq_program = Pubkey::from_str("TRBZyQHB3m68FGeVsqTK39Wm4xejadjVhP5MAZaKWDM")
+            .expect("Invalid program ID");
+        
+        let system_program_id = system_program::id();
+        
+        let signer_pubkey = signer.pubkey();
+        let seeds = &[b"prereqs".as_ref(), signer_pubkey.as_ref()];
+        let (prereq_pda, _bump) = Pubkey::find_program_address(seeds, &turbin3_prereq_program);
+        
+        println!("Your PDA will be: {}", prereq_pda);
+        
+        match rpc_client.get_account(&prereq_pda) {
+            Ok(_) => {
+                println!("Account already initialized!");
+                return;
+            }
+            Err(_) => println!("Account not found, initializing..."),
+        }
+        
+        let data = vec![175, 175, 109, 31, 13, 152, 155, 237]; // Example - verify from IDL
+        
+        let accounts = vec![
+            AccountMeta::new(signer.pubkey(), true),     // user (signer, writable)
+            AccountMeta::new(prereq_pda, false),         // prereq account (writable)
+            AccountMeta::new_readonly(system_program_id, false), // system program
+        ];
+        
+        let blockhash = rpc_client
+            .get_latest_blockhash()
+            .expect("Failed to get recent blockhash");
+        
+        let instruction = Instruction {
+            program_id: turbin3_prereq_program,
+            accounts,
+            data,
+        };
+        
+        let transaction = Transaction::new_signed_with_payer(
+            &[instruction],
+            Some(&signer.pubkey()),
+            &[&signer],
+            blockhash,
+        );
+        
+        println!("Sending initialization transaction...");
+        let signature = rpc_client
+            .send_and_confirm_transaction(&transaction)
+            .expect("Failed to send transaction");
+        
+        println!("Success! Account initialized.");
+        println!("TX: https://explorer.solana.com/tx/{}/?cluster=devnet", signature);
+        println!("\nNow you can run submit_completion!");
+    }
+
+    #[test]
+    fn submit_completion(){
+        let signer = read_keypair_file("dev-wallet.json").expect("Couldn't find Turbin3 wallet file");
+        println!("Submitting completion for wallet: {}", signer.pubkey());
+        let rpc_client = RpcClient::new(RPC_URL);
+        let mint = Keypair::new();
+        println!("NFT Mint address: {}", mint.pubkey());
+    
+        let turbin3_prereq_program = Pubkey::from_str("TRBZyQHB3m68FGeVsqTK39Wm4xejadjVhP5MAZaKWDM")
+            .expect("Invalid program ID");
+        
+        let collection = Pubkey::from_str("5ebsp5RChCGK7ssRZMVMufgVZhd2kFbNaotcZ5UvytN2")
+            .expect("Invalid collection address");
+        
+        let mpl_core_program = Pubkey::from_str("CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d")
+            .expect("Invalid MPL Core program");
+        
+        let system_program_id = system_program::id();
+        
+        let signer_pubkey = signer.pubkey();
+        let seeds = &[b"prereqs".as_ref(), signer_pubkey.as_ref()];
+        let (prereq_pda, _bump) = Pubkey::find_program_address(seeds, &turbin3_prereq_program);
+        
+        println!("Your PDA account: {}", prereq_pda);
+        
+        let authority = Pubkey::from_str("5xstXUdRJKxRrqbJuo5SAfKf68y7afoYwTeH1FXbsA3k")
+            .expect("Invalid authority address");
+        
+        println!("Authority PDA: {}", authority);
+        
+        let data = vec![77, 124, 82, 163, 21, 133, 181, 206];
+        
+        let accounts = vec![
+            AccountMeta::new(signer.pubkey(), true),        // user (signer, writable)
+            AccountMeta::new(prereq_pda, false),            // prereq account (writable)
+            AccountMeta::new(mint.pubkey(), true),          // mint (signer, writable)
+            AccountMeta::new(collection, false),            // collection (writable)
+            AccountMeta::new_readonly(authority, false),    // authority PDA (read-only)
+            AccountMeta::new_readonly(mpl_core_program, false), // MPL Core program (read-only)
+            AccountMeta::new_readonly(system_program_id, false), // system program (read-only)
+        ];
+        
+        let blockhash = rpc_client
+            .get_latest_blockhash()
+            .expect("Failed to get recent blockhash");
+        
+        let instruction = Instruction {
+            program_id: turbin3_prereq_program,
+            accounts,
+            data,
+        };
+        
+        let transaction = Transaction::new_signed_with_payer(
+            &[instruction],
+            Some(&signer.pubkey()),
+            &[&signer, &mint],
+            blockhash,
+        );
+        
+            println!("Sending transaction...");
+
+            match rpc_client.send_and_confirm_transaction(&transaction) {
+                Ok(sig) => {
+                    println!("TX here:");
+                    println!("https://explorer.solana.com/tx/{}/?cluster=devnet", sig);
+                    println!("\nNFT mint address: {}", mint.pubkey());
+                }
+                Err(e) => {
+                    println!("Transaction failed, maybe already completed: {}", e);
+                }
+            }
+
+    }
+
+
 
     #[test]
     fn check_balance(){
         let keypair = read_keypair_file("dev-wallet.json").expect("Couldn't find the file");
         let rpc_client = RpcClient::new(RPC_URL);
         let balance = rpc_client.get_balance(&keypair.pubkey()).expect("Failed to get balance.");
-
-        println!("Wallet balance: {}", balance);
+        println!("Wallet: {}", keypair.pubkey());
+        println!("Wallet balance: {}", balance);    
     }
 }
