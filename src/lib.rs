@@ -1,6 +1,3 @@
-// private key: "XEGdhrF2ZzmaduJ93fPwiXM4f9JVv6qesXztgBQosLEYmKhNhKkHYHgpicGokynFW91rUs5tAEDFHnc31EyDrnq"
-// wallet address: 82DZHPKvTpmDak8DDWSYGnzjAL6H7EwbBabJKP9r7gyT
-
 #[cfg(test)]
 mod tests {
     use solana_program::example_mocks::solana_sdk::{system_instruction::{self, transfer}, system_program};
@@ -275,10 +272,7 @@ mod tests {
                     println!("Transaction failed, maybe already completed: {}", e);
                 }
             }
-
     }
-
-
 
     #[test]
     fn check_balance(){
